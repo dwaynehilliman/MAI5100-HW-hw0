@@ -57,8 +57,7 @@ def haversineKm(coord1, coord2):
     lat2, lon2 = map(math.radians, coord2)
     a = (math.sin((lat2 - lat1) / 2) ** 2
          + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2)
-    return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(a))
-
+    return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(a)) 
 
 class GuyanaRouteProblem(search.SearchProblem):
     """
@@ -73,7 +72,7 @@ class GuyanaRouteProblem(search.SearchProblem):
       "hours" : the estimated travel time in hours (ferries are slow!)
     """
 
-    def __init__(self, roadMap, start, goal, costMode="km"):
+    def __init__(self, roadMap, start, goal, costMode="km", networkFile="guyana_roads.txt" ):
         if start not in roadMap.coords or goal not in roadMap.coords:
             raise ValueError("Unknown town: %s or %s" % (start, goal))
         if costMode not in ("km", "hours"):
@@ -85,12 +84,10 @@ class GuyanaRouteProblem(search.SearchProblem):
         self._expanded = 0  # do not change; used for analysis and grading
 
     def getStartState(self):
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        return self.start
 
     def isGoalState(self, state):
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        return state == self.goal
 
     def getSuccessors(self, state):
         """
@@ -99,17 +96,36 @@ class GuyanaRouteProblem(search.SearchProblem):
         cost depends on self.costMode.
         """
         self._expanded += 1  # do not change
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        #Creates an empty list to store next door locations found
+        successors = []
+        # loop checking all roads connected to current location and chooses the right path as per cost and builds a list of locations to visit next.
+        for neighbor, km, hours, is_ferry in self.roadMap.roads.get(state, []):
+            step_cost = km if self.costMode == "km" else hours
+            successors.append((neighbor, neighbor, step_cost))
+        return successors #return list of valid locations to visit next 
 
     def getCostOfActions(self, actions):
         """
         Total cost of following `actions` (a list of town names) from the start.
         Return 999999 if any step is not a road.
         """
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        if actions is None:
+            return 999999
 
+        current = self.getStartState()
+        total_cost = 0.0
+        for next_town in actions:
+            road = False
+            for neighbor, km, hours, is_ferry in self.roadMap.roads.get(current, []):
+                if neighbor == next_town:
+                    total_cost += km if self.costMode == "km" else hours
+                    current = neighbor
+                    road = True
+                    break
+            if not road:
+                return 999999
+
+        return total_cost
 
 def straightLineHeuristic(state, problem):
     """
@@ -121,8 +137,36 @@ def straightLineHeuristic(state, problem):
     Think about the fastest any vehicle could possibly travel in this network,
     and justify your choice in your written answers.
     """
-    "*** YOUR CODE HERE ***"
-    util.raiseNotDefined()
+    # A check to ensure that the heuristic is measured km to assure optimality 
+    """
+    This block of code will now be moved to bottom after the distance is 
+    calculated and will now return the actual distance which is alredy in km
+        if problem.costMode != "km":
+        return 0.0
+     """
+    # Looks up the longitude and latitude of present location and intended destination
+    lat1, lon1 = problem.roadMap.coords[state]
+    lat2, lon2 = problem.roadMap.coords[problem.goal]
+
+    R = 6371.0  # Earth's mean radius in km
+    # converts degrees to radians measurment 
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    #calculation of sphere distance considering the earth's mean radius 
+    a = (math.sin(dphi / 2.0) ** 2 +
+         math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2.0) ** 2)
+    c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+
+    Km_distance = R * c
+# standard check to ensure cost measured by km distance so the heuristic will be in the similar unit of km when finding shortest path
+    if problem.costMode == "km":
+        return Km_distance
+    # check to see if cost is measured by hours (time)
+    elif problem.costMode == "hours":
+        # Return maximum speed using distance/maximum speed formula 
+              return Km_distance / 71.71
 
 
 def runExperiment(start, goal, costMode="km"):
@@ -155,8 +199,26 @@ def greedySearch(problem, heuristic):
     Greedy best-first search: always expand the node with the lowest h(n).
     Graph search (keep a set of expanded states).
     """
-    "*** YOUR CODE HERE ***"
-    util.raiseNotDefined()
+    frontier = util.PriorityQueue()
+    start = problem.getStartState()
+    frontier.push((start, []), heuristic(start, problem))
+    visited = set()
+
+    while not frontier.isEmpty():
+        state, actions = frontier.pop()
+
+        if problem.isGoalState(state):
+            return actions
+
+        if state not in visited:
+            visited.add(state)
+            for successor, action, stepCost in problem.getSuccessors(state):
+                if successor not in visited:
+                   # h_val = heuristic(successor, problem)
+                    #frontier.push((successor, actions + [action]), h_val)
+                    frontier.push((successor, actions + [action]), heuristic(successor, problem))
+
+    return []
 
 
 if __name__ == "__main__":

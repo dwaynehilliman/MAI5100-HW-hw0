@@ -94,7 +94,7 @@ def depthFirstSearch(problem):
     visited =set ()
     # Push starting node using a tuple of (state, path_of_actions) onto the stack
     start_state = problem.getStartState()
-    frontier.push((start_state, [])) 
+    frontier.push((start_state, []))
     #Loop while stack is not empty 
     while not frontier.isEmpty():
         #pop the most recently added node (LIFO) in terms of state and action(path)
